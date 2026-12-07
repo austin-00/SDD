@@ -1,0 +1,588 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Syntax-Directed Definitions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: single reading column (~760px) with wide figure panels; blue = synthesized (flows up), amber = inherited (flows down/across), teal = evaluated */
+:root{
+  --bg:#f3f6f9; --surface:#ffffff; --ink:#15202b; --muted:#566576; --line:#d3dce6; --soft:#e8eef4;
+  --syn:#1d6bb0; --syn-bg:#e3eef9; --inh:#b9530c; --inh-bg:#fbeadb; --eval:#0b7f73; --eval-bg:#dcf3ef; --bad:#b42335;
+  --f-display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1319; --surface:#151c24; --ink:#e4eaf0; --muted:#94a3b3; --line:#2a3644; --soft:#1c2530;
+  --syn:#6fb3ee; --syn-bg:#16293b; --inh:#f09a5b; --inh-bg:#352214; --eval:#43c9b9; --eval-bg:#0f2f2b; --bad:#f0707f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1319; --surface:#151c24; --ink:#e4eaf0; --muted:#94a3b3; --line:#2a3644; --soft:#1c2530;
+  --syn:#6fb3ee; --syn-bg:#16293b; --inh:#f09a5b; --inh-bg:#352214; --eval:#43c9b9; --eval-bg:#0f2f2b; --bad:#f0707f; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:860px;margin:0 auto}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:clamp(2rem,5vw,2.9rem);font-weight:700;letter-spacing:-.02em}
+h2{font-size:1.65rem;font-weight:700;letter-spacing:-.01em}
+h3{font-size:1.1rem;font-weight:500}
+p{margin:0;max-width:66ch}
+code,.mono{font-family:var(--f-mono);font-size:.88em}
+.muted{color:var(--muted)}
+.syn{color:var(--syn)} .inh{color:var(--inh)}
+
+header.top{padding-block:48px 28px;display:grid;gap:14px}
+.eyebrow{font-family:var(--f-mono);font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:.9rem}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+nav.toc a{font-size:.85rem;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--surface);padding:5px 11px;border-radius:999px}
+nav.toc a:hover,nav.toc a:focus-visible{border-color:var(--ink)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--eval);outline-offset:2px}
+
+section{padding-block:40px;border-top:1px solid var(--line);display:grid;gap:18px}
+.sec-head{display:flex;gap:14px;align-items:baseline}
+.num{font-family:var(--f-mono);font-size:.9rem;color:var(--muted);min-width:2ch}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.panel h3{margin-bottom:8px}
+.panel p+p{margin-top:8px}
+ul.tight{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}
+
+.formula{font-family:var(--f-mono);font-size:1rem;text-align:center;padding:14px;border-radius:8px;background:var(--soft)}
+.comp{border-top:3px solid var(--ink)}
+.comp .k{font-family:var(--f-mono);font-size:.75rem;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+
+/* SDD rule tables */
+.tbl{overflow-x:auto;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.prod,td.rule{font-family:var(--f-mono);font-size:.86rem;white-space:nowrap}
+td.rule .s{color:var(--syn)} td.rule .i{color:var(--inh)}
+tr:last-child td{border-bottom:0}
+
+.pill{display:inline-block;font-family:var(--f-mono);font-size:.72rem;padding:2px 8px;border-radius:999px;font-weight:600}
+.pill.s{background:var(--syn-bg);color:var(--syn)} .pill.i{background:var(--inh-bg);color:var(--inh)}
+
+/* figures */
+figure{margin:0;display:grid;gap:10px}
+.fig{overflow-x:auto;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px}
+.fig svg{display:block;width:100%;min-width:560px;height:auto}
+figcaption{font-size:.88rem;color:var(--muted)}
+svg text{font-family:var(--f-mono)}
+.t-sym{fill:var(--ink);font-size:13px;font-weight:600}
+.t-val{fill:var(--eval);font-size:13px;font-weight:600}
+.t-small{fill:var(--muted);font-size:10px}
+.t-num{fill:var(--ink);font-size:11px;font-weight:600}
+.box{fill:var(--surface);stroke:var(--line)}
+.box.leaf{fill:var(--soft)}
+.tree-edge{stroke:var(--line);stroke-width:1.5;fill:none}
+.tree-edge.dash{stroke-dasharray:4 4}
+.dep{stroke:var(--muted);stroke-width:1.4;fill:none}
+.dep.on{stroke:var(--eval);stroke-width:2}
+.ah{fill:var(--muted)} .ah-on{fill:var(--eval)} .ah-syn{fill:var(--syn)} .ah-inh{fill:var(--inh)} .ah-bad{fill:var(--bad)}
+.att circle{stroke-width:2;fill:var(--surface)}
+.att.syn circle{stroke:var(--syn)} .att.inh circle{stroke:var(--inh)} .att.lex circle{stroke:var(--muted)} .att.dummy circle{stroke:var(--muted);stroke-dasharray:3 2}
+.att.done circle{fill:var(--eval-bg)}
+.att.cur circle{fill:var(--eval);stroke:var(--eval)}
+.att.cur text.t-num{fill:var(--surface)}
+.flow-syn{stroke:var(--syn);stroke-width:2;fill:none}
+.flow-inh{stroke:var(--inh);stroke-width:2;fill:none}
+.flow-bad{stroke:var(--bad);stroke-width:2;fill:none}
+
+/* stepper */
+.stepper{display:grid;gap:10px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:.88rem;padding:6px 14px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.order{font-family:var(--f-mono);font-size:.85rem;display:flex;flex-wrap:wrap;gap:4px}
+.order span{min-width:26px;text-align:center;padding:2px 6px;border-radius:5px;background:var(--soft);color:var(--muted)}
+.order span.done{background:var(--eval-bg);color:var(--eval)}
+.order span.cur{background:var(--eval);color:var(--surface)}
+.caption{font-family:var(--f-mono);font-size:.88rem;padding:10px 12px;border-radius:8px;background:var(--soft);min-height:2.6em}
+
+.symtab{width:auto;min-width:240px}
+.symtab td{font-family:var(--f-mono);font-size:.86rem}
+.symtab tr.new td{background:var(--eval-bg)}
+.side{display:grid;grid-template-columns:1fr;gap:14px}
+.side>.panel{max-width:360px}
+
+.note{border-left:3px solid var(--inh);padding:4px 0 4px 14px;font-size:.95rem}
+.note.s{border-color:var(--syn)}
+.note.b{border-color:var(--bad)}
+.venn{display:flex;justify-content:center}
+.venn svg{width:100%;max-width:420px;height:auto}
+/* motion */
+.flow-syn,.flow-inh,.flow-bad{stroke-dasharray:7 6;animation:flow 0.9s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-13}}
+.dep.draw{stroke-dasharray:1;animation:draw .7s ease-out both}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.ring{fill:none;stroke:var(--eval);stroke-width:2;opacity:0;transform-box:fill-box;transform-origin:center}
+.att.cur .ring{animation:pulse 1.3s ease-out infinite}
+@keyframes pulse{from{opacity:.8;transform:scale(1)}to{opacity:0;transform:scale(1.9)}}
+.att.cur circle:not(.ring){animation:pop .35s ease-out}
+@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+.att circle{transform-box:fill-box;transform-origin:center}
+.tnode .t-val{transition:opacity .3s}
+.tnode.hide .t-val{opacity:0}
+.tnode.hide .q{opacity:1}
+.tnode .q{opacity:0;fill:var(--muted);font-size:13px;transition:opacity .3s}
+.tnode.hit rect{stroke:var(--eval);stroke-width:2.5;animation:pop .4s ease-out}
+.tnode rect{transform-box:fill-box;transform-origin:center}
+.tree-edge.hit{stroke:var(--eval);stroke-width:2.5}
+.dot-move{fill:var(--eval)}
+.symtab tr.new td{animation:flash 1s ease-out}
+@keyframes flash{from{background:var(--eval)}to{background:var(--eval-bg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.att circle,.dep{transition:fill .25s,stroke .25s}
+</style>
+
+<div class="wrap">
+<header class="top">
+  <div class="eyebrow">Compiler Design · Unit 1</div>
+  <h1>Syntax-Directed Definitions</h1>
+  <p class="muted">How a compiler attaches meaning to a parse tree: attributes on grammar symbols, rules on productions, and an evaluation order the parser can follow.</p>
+  <div class="legend">
+    <span><i class="dot" style="background:var(--syn)"></i>Synthesized attribute, flows up</span>
+    <span><i class="dot" style="background:var(--inh)"></i>Inherited attribute, flows down or across</span>
+    <span><i class="dot" style="background:var(--eval)"></i>Evaluated value</span>
+  </div>
+  <nav class="toc" aria-label="Sections">
+    <a href="#def">1 Definition</a><a href="#kinds">2 Synthesized vs inherited</a><a href="#classes">3 S- vs L-attributed</a>
+    <a href="#tree">4 Annotated parse tree</a><a href="#graph">5 Dependency graph</a><a href="#decl">6 Declarations</a>
+  </nav>
+</header>
+
+<!-- 1 -->
+<section id="def">
+  <div class="sec-head"><span class="num">1</span><h2>Definition and components of an SDD</h2></div>
+  <p>A <strong>syntax-directed definition</strong> is a context-free grammar together with <em>attributes</em> and <em>semantic rules</em>. Attributes are attached to grammar symbols; rules are attached to productions and say how to compute the attributes.</p>
+  <div class="formula">SDD = CFG + Attributes + Semantic rules</div>
+  <div class="grid3">
+    <div class="panel comp"><div class="k">Component 1</div><h3>Context-free grammar</h3><p>The productions that build the parse tree, such as <code>E → E + T</code>.</p></div>
+    <div class="panel comp"><div class="k">Component 2</div><h3>Attributes</h3><p>Values carried by a grammar symbol: a number, a type, a string of code, a symbol-table pointer. Written <code>X.a</code>, e.g. <code>E.val</code>.</p></div>
+    <div class="panel comp"><div class="k">Component 3</div><h3>Semantic rules</h3><p>Equations attached to one production that compute attributes of the symbols in that production, e.g. <code>E.val = E₁.val + T.val</code>.</p></div>
+  </div>
+  <div class="panel">
+    <h3>Example: SDD for a desk calculator</h3>
+    <div class="tbl"><table>
+      <thead><tr><th>Production</th><th>Semantic rule</th></tr></thead>
+      <tbody>
+        <tr><td class="prod">L → E n</td><td class="rule"><span class="s">L.val</span> = E.val</td></tr>
+        <tr><td class="prod">E → E₁ + T</td><td class="rule"><span class="s">E.val</span> = E₁.val + T.val</td></tr>
+        <tr><td class="prod">E → T</td><td class="rule"><span class="s">E.val</span> = T.val</td></tr>
+        <tr><td class="prod">T → T₁ * F</td><td class="rule"><span class="s">T.val</span> = T₁.val × F.val</td></tr>
+        <tr><td class="prod">T → F</td><td class="rule"><span class="s">T.val</span> = F.val</td></tr>
+        <tr><td class="prod">F → ( E )</td><td class="rule"><span class="s">F.val</span> = E.val</td></tr>
+        <tr><td class="prod">F → digit</td><td class="rule"><span class="s">F.val</span> = digit.lexval</td></tr>
+      </tbody>
+    </table></div>
+    <p class="muted" style="margin-top:10px"><code>n</code> is the end-marker. <code>digit.lexval</code> comes from the lexical analyzer, so terminals only ever have synthesized attributes.</p>
+  </div>
+  <div class="grid2">
+    <div class="note s"><strong>Attribute grammar:</strong> an SDD whose rules have no side effects; every rule is a pure function of other attributes.</div>
+    <div class="note"><strong>SDD vs SDT:</strong> an SDD states <em>what</em> to compute. A syntax-directed translation scheme embeds program fragments (actions) inside productions and fixes <em>when</em> they run.</div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section id="kinds">
+  <div class="sec-head"><span class="num">2</span><h2>Synthesized vs inherited attributes</h2></div>
+  <p>The difference is <em>which production defines the attribute</em>, and therefore which direction information moves through the tree.</p>
+  <div class="grid2">
+    <div class="panel">
+      <h3><span class="pill s">synthesized</span></h3>
+      <p>Attribute of node <code>N</code> (labelled <code>A</code>) defined by a rule of the production <strong>at N</strong>, <code>A → X₁…Xₙ</code>. Computed from the attributes of N's <strong>children</strong> and N itself.</p>
+      <div class="fig" style="border:0;padding:6px 0 0">
+        <svg viewBox="0 0 300 170" style="min-width:0" role="img" aria-label="Synthesized: values flow from children up to parent">
+          <defs><marker id="m-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-syn" d="M0,0L10,5L0,10z"/></marker></defs>
+          <line class="tree-edge" x1="150" y1="40" x2="60" y2="125"/><line class="tree-edge" x1="150" y1="40" x2="150" y2="125"/><line class="tree-edge" x1="150" y1="40" x2="240" y2="125"/>
+          <path class="flow-syn" d="M70,108 Q95,70 132,52" marker-end="url(#m-s)"/>
+          <path class="flow-syn" d="M150,106 L150,58" marker-end="url(#m-s)"/>
+          <path class="flow-syn" d="M230,108 Q205,70 168,52" marker-end="url(#m-s)"/>
+          <rect class="box" x="122" y="22" width="56" height="28" rx="6"/><text class="t-sym" x="150" y="41" text-anchor="middle">A</text>
+          <rect class="box" x="32" y="118" width="56" height="28" rx="6"/><text class="t-sym" x="60" y="137" text-anchor="middle">X₁</text>
+          <rect class="box" x="122" y="118" width="56" height="28" rx="6"/><text class="t-sym" x="150" y="137" text-anchor="middle">X₂</text>
+          <rect class="box" x="212" y="118" width="56" height="28" rx="6"/><text class="t-sym" x="240" y="137" text-anchor="middle">X₃</text>
+        </svg>
+      </div>
+      <p class="mono" style="font-size:.85rem">A.s = f(X₁.a, X₂.a, X₃.a)</p>
+    </div>
+    <div class="panel">
+      <h3><span class="pill i">inherited</span></h3>
+      <p>Attribute of node <code>N</code> defined by a rule of the production at N's <strong>parent</strong>. Computed from the attributes of the <strong>parent</strong>, N's <strong>siblings</strong> and N itself.</p>
+      <div class="fig" style="border:0;padding:6px 0 0">
+        <svg viewBox="0 0 300 170" style="min-width:0" role="img" aria-label="Inherited: values flow from parent and left sibling into a child">
+          <defs><marker id="m-i" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-inh" d="M0,0L10,5L0,10z"/></marker></defs>
+          <line class="tree-edge" x1="150" y1="40" x2="60" y2="125"/><line class="tree-edge" x1="150" y1="40" x2="150" y2="125"/><line class="tree-edge" x1="150" y1="40" x2="240" y2="125"/>
+          <path class="flow-inh" d="M150,52 L150,112" marker-end="url(#m-i)"/>
+          <path class="flow-inh" d="M90,140 L118,140" marker-end="url(#m-i)"/>
+          <rect class="box" x="122" y="22" width="56" height="28" rx="6"/><text class="t-sym" x="150" y="41" text-anchor="middle">A</text>
+          <rect class="box" x="32" y="118" width="56" height="28" rx="6"/><text class="t-sym" x="60" y="137" text-anchor="middle">X₁</text>
+          <rect class="box" x="122" y="118" width="56" height="28" rx="6" style="stroke:var(--inh)"/><text class="t-sym" x="150" y="137" text-anchor="middle">X₂</text>
+          <rect class="box" x="212" y="118" width="56" height="28" rx="6"/><text class="t-sym" x="240" y="137" text-anchor="middle">X₃</text>
+        </svg>
+      </div>
+      <p class="mono" style="font-size:.85rem">X₂.i = g(A.a, X₁.a)</p>
+    </div>
+  </div>
+  <div class="panel tbl">
+    <table>
+      <thead><tr><th></th><th>Synthesized</th><th>Inherited</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Defined by</strong></td><td>production at the node itself</td><td>production at the parent</td></tr>
+        <tr><td><strong>Depends on</strong></td><td>children (and the node itself)</td><td>parent, siblings (and the node itself)</td></tr>
+        <tr><td><strong>Direction</strong></td><td class="syn">bottom-up ↑</td><td class="inh">top-down ↓ / sideways →</td></tr>
+        <tr><td><strong>Terminals</strong></td><td>yes, supplied by the lexer (<code>lexval</code>)</td><td>never</td></tr>
+        <tr><td><strong>Typical use</strong></td><td>expression value, generated code</td><td>type in declarations, context, the left operand in an LL grammar</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="classes">
+  <div class="sec-head"><span class="num">3</span><h2>S-attributed vs L-attributed SDD</h2></div>
+  <p>Arbitrary SDDs can have cycles. These two classes always have an evaluation order, and each one fits a parsing strategy.</p>
+  <div class="grid2">
+    <div class="panel" style="border-top:3px solid var(--syn)">
+      <h3>S-attributed</h3>
+      <p>Every attribute is <strong>synthesized</strong>.</p>
+      <ul class="tight">
+        <li>Evaluate in any bottom-up order, e.g. a <strong>postorder</strong> traversal.</li>
+        <li>Suits <strong>bottom-up (LR) parsing</strong>: compute <code>A.s</code> at the moment <code>A → β</code> is reduced, with values kept on the parser stack beside the states.</li>
+        <li>Implemented as a <em>postfix SDT</em>: all actions at the right end of the production.</li>
+      </ul>
+    </div>
+    <div class="panel" style="border-top:3px solid var(--inh)">
+      <h3>L-attributed</h3>
+      <p>Attributes are synthesized, or inherited under a left-to-right restriction. For <code>A → X₁X₂…Xₙ</code>, an inherited <code>Xᵢ.a</code> may use only:</p>
+      <ul class="tight">
+        <li>inherited attributes of the parent <code>A</code></li>
+        <li>any attribute of <code>X₁ … Xᵢ₋₁</code> (left siblings)</li>
+        <li>attributes of <code>Xᵢ</code> itself, without a cycle</li>
+      </ul>
+      <p>Suits <strong>top-down parsing</strong> (LL(1), recursive descent): one left-to-right depth-first pass evaluates everything. Inherited attributes become function parameters, synthesized ones become return values.</p>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="venn panel">
+      <svg viewBox="0 0 400 230" role="img" aria-label="Every S-attributed SDD is also L-attributed">
+        <rect x="8" y="8" width="384" height="214" rx="12" fill="none" stroke="var(--line)"/>
+        <text class="t-small" x="22" y="30">All SDDs</text>
+        <ellipse cx="200" cy="125" rx="160" ry="85" fill="var(--inh-bg)" stroke="var(--inh)" stroke-width="2"/>
+        <text x="200" y="62" text-anchor="middle" style="fill:var(--inh);font-size:13px;font-weight:600">L-attributed</text>
+        <ellipse cx="200" cy="140" rx="85" ry="45" fill="var(--syn-bg)" stroke="var(--syn)" stroke-width="2"/>
+        <text x="200" y="145" text-anchor="middle" style="fill:var(--syn);font-size:13px;font-weight:600">S-attributed</text>
+      </svg>
+    </div>
+    <div class="panel tbl">
+      <table>
+        <thead><tr><th></th><th>S-attributed</th><th>L-attributed</th></tr></thead>
+        <tbody>
+          <tr><td>Attributes</td><td>synthesized only</td><td>synthesized + restricted inherited</td></tr>
+          <tr><td>Traversal</td><td>postorder</td><td>left-to-right depth-first</td></tr>
+          <tr><td>Parser</td><td><strong>LR</strong> (SLR, LALR, CLR)</td><td><strong>LL(1)</strong> / recursive descent</td></tr>
+          <tr><td>Actions</td><td>at end of production</td><td>inherited before the symbol, synthesized at end</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="note b"><strong>Not L-attributed:</strong> <code>A → B C</code> with <code>B.i = f(C.c)</code>. B's inherited attribute depends on its <em>right</em> sibling, so a left-to-right pass reaches B before C is known.</div>
+  <p class="muted" style="font-size:.92rem">L-attributed SDDs can also be run during LR parsing by adding marker non-terminals <code>M → ε</code> that copy inherited values onto the stack. Every S-attributed SDD is L-attributed because the restriction only governs inherited attributes.</p>
+</section>
+
+<!-- 4 -->
+<section id="tree">
+  <div class="sec-head"><span class="num">4</span><h2>Annotated parse tree</h2></div>
+  <p>An annotated (decorated) parse tree shows the value of each attribute at each node. To build one: (1) draw the parse tree for the input, (2) attach the attributes of each symbol, (3) apply the semantic rule of the production used at each node, children first for synthesized attributes.</p>
+  <figure>
+    <div class="fig"><svg id="annot" viewBox="0 0 640 420" role="img" aria-label="Annotated parse tree for 3 * 5 + 4 n"></svg></div>
+    <div class="controls"><button type="button" class="primary" id="annot-play">▶ Play evaluation</button><div class="caption" id="annot-cap" style="flex:1;min-width:220px" aria-live="polite">All values shown. Press play to watch them computed bottom-up.</div></div>
+    <figcaption>Input <code>3 * 5 + 4 n</code> with the desk-calculator SDD from section 1. Every attribute is synthesized, so values are filled in postorder from the leaves upward: 3, 3, 5, 5, 15, 15, 4, 4, 4, 19, 19.</figcaption>
+  </figure>
+  <div class="panel">
+    <h3>Working it out</h3>
+    <div class="tbl"><table>
+      <thead><tr><th>Node (postorder)</th><th>Rule applied</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td class="prod">F → digit (3)</td><td class="rule">F.val = digit.lexval</td><td class="mono">3</td></tr>
+        <tr><td class="prod">T → F</td><td class="rule">T.val = F.val</td><td class="mono">3</td></tr>
+        <tr><td class="prod">F → digit (5)</td><td class="rule">F.val = digit.lexval</td><td class="mono">5</td></tr>
+        <tr><td class="prod">T → T₁ * F</td><td class="rule">T.val = 3 × 5</td><td class="mono">15</td></tr>
+        <tr><td class="prod">E → T</td><td class="rule">E.val = T.val</td><td class="mono">15</td></tr>
+        <tr><td class="prod">F → digit (4), T → F</td><td class="rule">F.val = T.val = 4</td><td class="mono">4</td></tr>
+        <tr><td class="prod">E → E₁ + T</td><td class="rule">E.val = 15 + 4</td><td class="mono">19</td></tr>
+        <tr><td class="prod">L → E n</td><td class="rule">L.val = E.val</td><td class="mono">19</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section id="graph">
+  <div class="sec-head"><span class="num">5</span><h2>Dependency graph and topological sort</h2></div>
+  <p>A <strong>dependency graph</strong> fixes the evaluation order for one particular parse tree. It has a <strong>node for each attribute instance</strong> and an <strong>edge b → c</strong> whenever the rule for <code>c</code> uses <code>b</code>, so <code>b</code> must be computed first.</p>
+  <div class="grid2">
+    <div class="panel"><h3>Building the edges</h3>
+      <ul class="tight">
+        <li><span class="syn">Synthesized</span> <code>A.b</code> uses child <code>X.c</code>: edge from <code>X.c</code> up to <code>A.b</code>.</li>
+        <li><span class="inh">Inherited</span> <code>X.c</code> uses parent or sibling <code>Y.a</code>: edge from <code>Y.a</code> to <code>X.c</code>.</li>
+        <li>A side-effect rule gets a <em>dummy</em> attribute node so it still has a place in the order.</li>
+      </ul></div>
+    <div class="panel"><h3>Evaluation order</h3>
+      <ul class="tight">
+        <li>Any <strong>topological sort</strong> is a valid order: every edge goes from an earlier node to a later one.</li>
+        <li>Kahn's method: repeatedly pick a node with no unevaluated incoming edges.</li>
+        <li>Several orders are usually possible.</li>
+        <li>If the graph has a <strong>cycle</strong>, no topological sort exists and the SDD cannot be evaluated on that tree.</li>
+      </ul></div>
+  </div>
+
+  <div class="panel">
+    <h3>SDD with an inherited attribute (LL-friendly term grammar)</h3>
+    <div class="tbl"><table>
+      <thead><tr><th>Production</th><th>Semantic rules</th></tr></thead>
+      <tbody>
+        <tr><td class="prod">T → F T′</td><td class="rule"><span class="i">T′.inh</span> = F.val<br><span class="s">T.val</span> = T′.syn</td></tr>
+        <tr><td class="prod">T′ → * F T₁′</td><td class="rule"><span class="i">T₁′.inh</span> = T′.inh × F.val<br><span class="s">T′.syn</span> = T₁′.syn</td></tr>
+        <tr><td class="prod">T′ → ε</td><td class="rule"><span class="s">T′.syn</span> = T′.inh</td></tr>
+        <tr><td class="prod">F → digit</td><td class="rule"><span class="s">F.val</span> = digit.lexval</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <figure class="stepper" id="stepA">
+    <div class="fig"><svg id="depA" viewBox="0 0 670 360" role="img" aria-label="Dependency graph for 3 * 5"></svg></div>
+    <div class="controls">
+      <button type="button" class="primary" id="stepA-play">▶ Play</button>
+      <button type="button" id="stepA-prev">Back</button>
+      <button type="button" id="stepA-next">Evaluate next</button>
+      <button type="button" id="stepA-reset">Reset</button>
+      <div class="order" id="stepA-order" aria-label="Topological order"></div>
+    </div>
+    <div class="caption" id="stepA-cap" aria-live="polite"></div>
+    <figcaption>Input <code>3 * 5</code>. Inherited attributes sit to the left of their symbol, synthesized to the right. Step through the topological order 1 → 9; the left operand 3 travels <em>down</em> through T′.inh, and the product travels back <em>up</em> through T′.syn. Another valid order: 1, 3, 5, 2, 4, 6, 7, 8, 9.</figcaption>
+  </figure>
+
+  <div class="grid2">
+    <div class="panel">
+      <h3>A cycle: no evaluation order</h3>
+      <div class="fig" style="border:0;padding:0">
+        <svg viewBox="0 0 300 170" style="min-width:0" role="img" aria-label="Circular dependency between A.s and B.i">
+          <defs><marker id="m-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-bad" d="M0,0L10,5L0,10z"/></marker></defs>
+          <line class="tree-edge dash" x1="150" y1="44" x2="150" y2="122"/>
+          <rect class="box" x="122" y="22" width="56" height="28" rx="6"/><text class="t-sym" x="150" y="41" text-anchor="middle">A</text>
+          <rect class="box" x="122" y="118" width="56" height="28" rx="6"/><text class="t-sym" x="150" y="137" text-anchor="middle">B</text>
+          <g class="att syn"><circle cx="215" cy="36" r="15"/><text class="t-num" x="215" y="40" text-anchor="middle">s</text></g>
+          <g class="att inh"><circle cx="85" cy="132" r="15"/><text class="t-num" x="85" y="136" text-anchor="middle">i</text></g>
+          <path class="flow-bad" d="M202,46 Q150,100 99,124" marker-end="url(#m-b)"/>
+          <path class="flow-bad" d="M93,118 Q130,40 199,34" marker-end="url(#m-b)"/>
+        </svg>
+      </div>
+      <p class="mono" style="font-size:.84rem">A → B : A.s = B.i ; B.i = A.s + 1</p>
+      <p style="margin-top:6px">A.s needs B.i and B.i needs A.s. Neither can go first. S- and L-attributed SDDs can never form such a cycle.</p>
+    </div>
+    <div class="panel">
+      <h3>Exam checklist</h3>
+      <ul class="tight">
+        <li>Draw the parse tree first, lightly.</li>
+        <li>Put one circle per attribute instance: inherited left, synthesized right.</li>
+        <li>Number the circles in an order where every arrow points from smaller to larger.</li>
+        <li>State the order explicitly, e.g. 1, 2, 3, …, 9.</li>
+        <li>If you cannot number them, point out the cycle.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section id="decl">
+  <div class="sec-head"><span class="num">6</span><h2>Inherited attributes in declarations, and side effects</h2></div>
+  <p>In <code>float id1, id2, id3</code> the type appears once, on the left, but every identifier needs it. An inherited attribute <code>L.inh</code> carries the type down the list, and the side-effect function <code>addType</code> records each identifier in the symbol table.</p>
+  <div class="panel">
+    <div class="tbl"><table>
+      <thead><tr><th>Production</th><th>Semantic rules</th></tr></thead>
+      <tbody>
+        <tr><td class="prod">D → T L</td><td class="rule"><span class="i">L.inh</span> = T.type</td></tr>
+        <tr><td class="prod">T → int</td><td class="rule"><span class="s">T.type</span> = integer</td></tr>
+        <tr><td class="prod">T → float</td><td class="rule"><span class="s">T.type</span> = float</td></tr>
+        <tr><td class="prod">L → L₁ , id</td><td class="rule"><span class="i">L₁.inh</span> = L.inh<br>addType(id.entry, L.inh)</td></tr>
+        <tr><td class="prod">L → id</td><td class="rule">addType(id.entry, L.inh)</td></tr>
+      </tbody>
+    </table></div>
+    <p class="muted" style="margin-top:10px"><code>id.entry</code> is a synthesized attribute supplied by the lexer: a pointer to the identifier's symbol-table entry. <code>addType</code> writes the type into that entry. It returns nothing, so it gets a dashed dummy node in the dependency graph.</p>
+  </div>
+
+  <figure class="stepper" id="stepB">
+    <div class="side">
+      <div class="fig"><svg id="depB" viewBox="0 0 680 420" role="img" aria-label="Dependency graph for float id1, id2, id3"></svg></div>
+      <div class="panel">
+        <h3>Symbol table</h3>
+        <table class="symtab"><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody id="symtab"></tbody></table>
+        <p class="muted" style="font-size:.84rem;margin-top:8px">Filled by the side effects at nodes 6, 8, 10.</p>
+      </div>
+    </div>
+    <div class="controls">
+      <button type="button" class="primary" id="stepB-play">▶ Play</button>
+      <button type="button" id="stepB-prev">Back</button>
+      <button type="button" id="stepB-next">Evaluate next</button>
+      <button type="button" id="stepB-reset">Reset</button>
+      <div class="order" id="stepB-order" aria-label="Topological order"></div>
+    </div>
+    <div class="caption" id="stepB-cap" aria-live="polite"></div>
+    <figcaption>Nodes 1–3 are <code>id.entry</code>, 4 is <code>T.type</code>, 5, 7, 9 are <code>L.inh</code>, and 6, 8, 10 are the dummy nodes for <code>addType</code>. The type flows right from T, then down the chain of L nodes.</figcaption>
+  </figure>
+
+  <div class="grid2">
+    <div class="note"><strong>Why inherited?</strong> The grammar puts the type to the <em>left</em> of the list and the list is left-recursive, so the information has to go down and across the tree, not up.</div>
+    <div class="note s"><strong>Still L-attributed:</strong> <code>L.inh</code> depends only on the left sibling <code>T</code> or the parent <code>L</code>, so a top-down parser can pass the type as a parameter.</div>
+  </div>
+</section>
+</div>
+
+<script>
+const NS="http://www.w3.org/2000/svg";
+function el(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;if(parent)parent.appendChild(e);return e}
+function markers(svg,id){const d=el("defs",{},svg);[["n","ah"],["on","ah-on"]].forEach(([s,c])=>{const m=el("marker",{id:id+"-"+s,viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse"},d);el("path",{class:c,d:"M0,0L10,5L0,10z"},m)})}
+
+/* ---------- Annotated parse tree ---------- */
+(function(){
+  const svg=document.getElementById("annot");
+  const N={
+    L:[320,30,"L",".val = 19"], E1:[250,95,"E",".val = 19"], n:[520,95,"n",""],
+    E2:[140,160,"E",".val = 15"], plus:[290,160,"+",""], T4:[430,160,"T",".val = 4"],
+    T15:[140,225,"T",".val = 15"], F4:[430,225,"F",".val = 4"],
+    T3:[80,290,"T",".val = 3"], star:[165,290,"*",""], F5:[250,290,"F",".val = 5"], d4:[430,290,"digit",".lexval = 4"],
+    F3:[80,350,"F",".val = 3"], d5:[250,350,"digit",".lexval = 5"],
+    d3:[70,400,"digit",".lexval = 3"]
+  };
+  N.d3[0]=80;N.d3[1]=405;
+  const E=[["L","E1"],["L","n"],["E1","E2"],["E1","plus"],["E1","T4"],["E2","T15"],["T4","F4"],["F4","d4"],["T15","T3"],["T15","star"],["T15","F5"],["T3","F3"],["F3","d3"],["F5","d5"]];
+  const lines={};E.forEach(([a,b])=>{lines[b]=el("line",{class:"tree-edge",x1:N[a][0],y1:N[a][1],x2:N[b][0],y2:N[b][1]},svg)});
+  const parent={};E.forEach(([a,b])=>parent[b]=a);
+  const G={};
+  for(const k in N){const [x,y,s,v]=N[k];const leaf=!v;const w=leaf?30:(s.length+v.length)*7.8+16;
+    const g=el("g",{class:"tnode"},svg);G[k]=g;
+    el("rect",{class:"box"+(leaf||s==="digit"?" leaf":""),x:x-w/2,y:y-13,width:w,height:26,rx:6},g);
+    const t=el("text",{x:x,y:y+4.5,"text-anchor":"middle"},g);el("tspan",{class:"t-sym"},t,s);if(v)el("tspan",{class:"t-val"},t,v);
+    if(v)el("text",{class:"q",x:x,y:y+4.5,"text-anchor":"middle"},g,s+v.split(" =")[0]+" = ?");}
+  // hide the symbol in the "?" state by drawing ? text over a cleared tspan
+  const order=[["d3","digit.lexval = 3 from the lexer"],["F3","F.val = digit.lexval = 3"],["T3","T.val = F.val = 3"],["d5","digit.lexval = 5 from the lexer"],["F5","F.val = 5"],
+    ["T15","T.val = T₁.val × F.val = 3 × 5 = 15"],["E2","E.val = T.val = 15"],["d4","digit.lexval = 4 from the lexer"],["F4","F.val = 4"],["T4","T.val = F.val = 4"],
+    ["E1","E.val = E₁.val + T.val = 15 + 4 = 19"],["L","L.val = E.val = 19  ✓"]];
+  const btn=document.getElementById("annot-play"),cap=document.getElementById("annot-cap");
+  const dot=el("circle",{class:"dot-move",r:5,cx:-20,cy:-20},svg);
+  let timer=null;
+  function clearHits(){svg.querySelectorAll(".hit").forEach(e=>e.classList.remove("hit"))}
+  function setHidden(h){order.forEach(([k])=>{G[k].classList.toggle("hide",h);G[k].querySelector(".t-sym").style.opacity=h?0:1})}
+  function stop(){clearInterval(timer);timer=null;btn.textContent="▶ Play evaluation";dot.setAttribute("cx",-20)}
+  btn.onclick=()=>{
+    if(timer){stop();setHidden(false);clearHits();cap.textContent="All values shown. Press play to watch them computed bottom-up.";return}
+    setHidden(true);clearHits();let i=0;btn.textContent="■ Stop";cap.textContent="Postorder traversal: children before parent.";
+    const tick=()=>{
+      if(i>=order.length){stop();cap.textContent="Done. L.val = 19 is the value of 3 * 5 + 4.";return}
+      const [k,msg]=order[i++];clearHits();const g=G[k];g.classList.remove("hide");g.querySelector(".t-sym").style.opacity=1;g.classList.add("hit");
+      if(lines[k])lines[k].classList.add("hit");
+      cap.textContent=msg;
+      const p=parent[k];if(p&&dot.animate){const [x1,y1]=N[k],[x2,y2]=N[p];
+        dot.animate([{cx:x1,cy:y1,opacity:1},{cx:x2,cy:y2,opacity:0}],{duration:800,easing:"ease-in"});}
+    };
+    tick();timer=setInterval(tick,1100);
+  };
+})();
+
+/* ---------- Dependency graph renderer + stepper ---------- */
+function depGraph(cfg){
+  const svg=document.getElementById(cfg.svg);markers(svg,cfg.svg);
+  const T=cfg.tree, A=cfg.attrs;
+  cfg.treeEdges.forEach(([a,b])=>el("line",{class:"tree-edge dash",x1:T[a][0],y1:T[a][1],x2:T[b][0],y2:T[b][1]},svg));
+  const R=15, depEls=[];
+  cfg.deps.forEach(([f,t,bend])=>{
+    const [x1,y1]=A[f],[x2,y2]=A[t];const mx=(x1+x2)/2,my=(y1+y2)/2;const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy);
+    const cx=mx-dy/len*(bend||0),cy=my+dx/len*(bend||0);
+    const a1=Math.atan2(cy-y1,cx-x1),a2=Math.atan2(y2-cy,x2-cx);
+    const p=el("path",{class:"dep",d:`M${x1+R*Math.cos(a1)},${y1+R*Math.sin(a1)} Q${cx},${cy} ${x2-(R+1)*Math.cos(a2)},${y2-(R+1)*Math.sin(a2)}`,"marker-end":`url(#${cfg.svg}-n)`,pathLength:"1"},svg);
+    depEls.push({p,f,t});
+  });
+  for(const k in T){const [x,y,s]=T[k];const w=Math.max(28,s.length*8.4+14);
+    el("rect",{class:"box"+(cfg.leaves.includes(k)?" leaf":""),x:x-w/2,y:y-13,width:w,height:26,rx:6},svg);
+    el("text",{class:"t-sym",x:x,y:y+4.5,"text-anchor":"middle"},svg,s);}
+  const attEls={};
+  for(const k in A){const [x,y,kind,name,up]=A[k];const g=el("g",{class:"att "+kind},svg);
+    el("circle",{class:"ring",cx:x,cy:y,r:R},g);el("circle",{cx:x,cy:y,r:R},g);el("text",{class:"t-num",x:x,y:y+4,"text-anchor":"middle"},g,k);
+    el("text",{class:"t-small",x:x,y:(kind==="dummy"||up)?y-R-6:y+R+12,"text-anchor":"middle"},svg,name);attEls[k]=g;}
+  // stepper
+  const id=cfg.stepper, ord=document.getElementById(id+"-order"), cap=document.getElementById(id+"-cap");
+  const chips=cfg.order.map(n=>el("span",{},null,null));
+  cfg.order.forEach((n,i)=>{const s=document.createElement("span");s.textContent=n;ord.appendChild(s);chips[i]=s});
+  let step=0;
+  const prev=document.getElementById(id+"-prev"),next=document.getElementById(id+"-next");
+  function render(){
+    const done=new Set(cfg.order.slice(0,step).map(String));const cur=step?String(cfg.order[step-1]):null;
+    for(const k in attEls){attEls[k].classList.toggle("done",done.has(k)&&k!==cur);attEls[k].classList.toggle("cur",k===cur)}
+    depEls.forEach(d=>{const on=done.has(String(d.t))&&done.has(String(d.f));d.p.classList.toggle("on",on);
+      d.p.classList.remove("draw");if(on&&String(d.t)===cur){void d.p.getBoundingClientRect();d.p.classList.add("draw")}d.p.setAttribute("marker-end",`url(#${cfg.svg}-${on?"on":"n"})`)});
+    chips.forEach((c,i)=>{c.className=i<step-1?"done":i===step-1?"cur":""});
+    cap.textContent=step?cfg.captions[step-1]:cfg.intro;
+    prev.disabled=step===0;next.disabled=step===cfg.order.length;
+    if(cfg.onStep)cfg.onStep(step);
+  }
+  const play=document.getElementById(id+"-play");let timer=null;
+  function halt(){clearInterval(timer);timer=null;play.textContent="▶ Play"}
+  prev.onclick=()=>{halt();if(step>0){step--;render()}};
+  next.onclick=()=>{halt();if(step<cfg.order.length){step++;render()}};
+  document.getElementById(id+"-reset").onclick=()=>{halt();step=0;render()};
+  play.onclick=()=>{if(timer){halt();return}
+    if(step===cfg.order.length)step=0;play.textContent="■ Pause";step++;render();
+    timer=setInterval(()=>{if(step>=cfg.order.length){halt();return}step++;render()},1400)};
+  render();
+}
+
+depGraph({
+  svg:"depA",stepper:"stepA",
+  tree:{T:[320,40,"T"],F1:[170,130,"F"],Tp:[450,130,"T′"],d1:[170,220,"digit"],star:[340,220,"*"],F2:[425,220,"F"],Tp1:[595,220,"T₁′"],d2:[425,310,"digit"],eps:[595,310,"ε"]},
+  leaves:["d1","d2","star","eps"],
+  treeEdges:[["T","F1"],["T","Tp"],["F1","d1"],["Tp","star"],["Tp","F2"],["Tp","Tp1"],["F2","d2"],["Tp1","eps"]],
+  attrs:{1:[225,220,"lex","lexval=3"],2:[480,310,"lex","lexval=5"],3:[215,130,"syn","val",1],4:[470,220,"syn","val",1],
+         5:[400,130,"inh","inh"],6:[548,220,"inh","inh"],7:[642,220,"syn","syn"],8:[500,130,"syn","syn"],9:[370,40,"syn","val"]},
+  deps:[[1,3],[2,4],[3,5],[5,6],[4,6],[6,7,40],[7,8],[8,9]],
+  order:[1,2,3,4,5,6,7,8,9],
+  intro:"Press Play, or “Evaluate next” to walk the topological order. Nothing is evaluated yet.",
+  captions:["1  digit.lexval = 3  (from the lexer)","2  digit.lexval = 5  (from the lexer)","3  F.val = digit.lexval = 3","4  F.val = digit.lexval = 5",
+    "5  T′.inh = F.val = 3   ← inherited from left sibling F","6  T₁′.inh = T′.inh × F.val = 3 × 5 = 15","7  T₁′.syn = T₁′.inh = 15   (production T′ → ε)",
+    "8  T′.syn = T₁′.syn = 15","9  T.val = T′.syn = 15   ✓ result"]
+});
+
+const tbody=document.getElementById("symtab");
+depGraph({
+  svg:"depB",stepper:"stepB",
+  tree:{D:[300,40,"D"],T:[120,120,"T"],flo:[120,200,"float"],L1:[440,120,"L"],L2:[340,200,"L"],c1:[450,200,","],id3:[560,200,"id3"],
+        L3:[230,290,"L"],c2:[340,290,","],id2:[450,290,"id2"],id1:[230,380,"id1"]},
+  leaves:["flo","c1","c2","id1","id2","id3"],
+  treeEdges:[["D","T"],["D","L1"],["T","flo"],["L1","L2"],["L1","c1"],["L1","id3"],["L2","L3"],["L2","c2"],["L2","id2"],["L3","id1"]],
+  attrs:{1:[280,380,"lex","entry"],2:[500,290,"lex","entry"],3:[610,200,"lex","entry"],4:[170,120,"syn","type"],
+         5:[395,120,"inh","inh"],6:[485,120,"dummy","addType"],7:[295,200,"inh","inh"],8:[385,200,"dummy","addType"],
+         9:[185,290,"inh","inh"],10:[275,290,"dummy","addType"]},
+  deps:[[4,5],[5,6,40],[3,6],[5,7],[7,8,34],[2,8],[7,9],[9,10,34],[1,10]],
+  order:[1,2,3,4,5,6,7,8,9,10],
+  intro:"Press Play, or “Evaluate next” one step at a time. The symbol table starts with entries for id1, id2, id3 but no types.",
+  captions:["1  id1.entry → pointer to id1's symbol-table row","2  id2.entry → pointer to id2's row","3  id3.entry → pointer to id3's row",
+    "4  T.type = float","5  L.inh = T.type = float   ← inherited from left sibling T","6  addType(id3.entry, float)   side effect: id3 gets type float",
+    "7  L₁.inh = L.inh = float   ← inherited from parent","8  addType(id2.entry, float)   side effect","9  L₁.inh = L.inh = float","10  addType(id1.entry, float)   side effect: done"],
+  onStep(s){
+    const rows=[["id1",s>=10,s===10],["id2",s>=8,s===8],["id3",s>=6,s===6]];
+    tbody.innerHTML="";rows.forEach(([n,has,isNew])=>{const tr=document.createElement("tr");if(isNew)tr.className="new";
+      tr.innerHTML=`<td>${n}</td><td>${has?"float":'<span class="muted">—</span>'}</td>`;tbody.appendChild(tr)});
+  }
+});
+</script>
+
+</body></html>
